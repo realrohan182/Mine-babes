@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SuvechaFlix</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Helvetica+Neue:wght@400;500;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #141414;
+            color: white;
+            overflow-x: hidden;
+            overflow-y: hidden; /* Keep hidden until dashboard */
+        }
+
+        /* --- View Controller --- */
+        .view {
+            display: none;
+            width: 100vw;
+            min-height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .view.active {
+            display: block;
+        }
+
+        /* --- 0. Tap To Start View (Required for Audio Autoplay) --- */
+        #startView {
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+        .start-btn {
+            background: #e50914;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(229, 9, 20, 0.4);
+            transition: transform 0.2s;
+        }
+        .start-btn:active { transform: scale(0.95); }
+
+        /* --- 1. Real Intro Video View --- */
+        #introView {
+            background-color: black;
+            z-index: 100;
+        }
+        #introVideoPlayer {
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+        }
+
+        /* --- 2. Profile Selection View --- */
+        #profilesView {
+            background-color: #141414;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            animation: fadeIn 1s ease-in;
+            z-index: 90;
+        }
+        #profilesView h1 {
+            font-size: 3vw;
+            font-weight: 400;
+            margin-bottom: 2rem;
+            min-font-size: 24px;
+        }
+        .profiles-container {
+            display: flex;
+            gap: 2vw;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .profile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+            margin: 10px;
+        }
+        .profile:hover { transform: scale(1.05); }
+        .profile:hover .profile-img { border: 3px solid white; }
+        .profile:hover .profile-name { color: white; }
+        
+        .profile-img {
+            width: 10vw;
+            height: 10vw;
+            min-width: 100px;
+            min-height: 100px;
+            border-radius: 10px;
+            object-fit: cover;
+            border: 3px solid transparent;
+            transition: border 0.2s;
+        }
+        .profile-name {
+            margin-top: 10px;
+            color: #808080;
+            font-size: 1.2vw;
+            transition: color 0.2s;
+        }
+        .manage-btn {
+            margin-top: 3rem;
+            padding: 10px 30px;
+            background: transparent;
+            border: 1px solid #808080;
+            color: #808080;
+            font-size: 1.2vw;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: color 0.2s, border 0.2s;
+        }
+
+        /* --- 3. Dashboard View --- */
+        #dashboardView {
+            animation: fadeIn 1s ease-in;
+            z-index: 80;
+            position: relative;
+        }
+        .navbar {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 20px 4%;
+            display: flex;
+            align-items: center;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8) 0%, transparent 100%);
+            z-index: 10;
+            transition: background 0.3s;
+        }
+        .navbar.scrolled { background: #141414; }
+        .logo {
+            color: #e50914;
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-right: 40px;
+        }
+        .nav-links {
+            display: flex;
+            gap: 20px;
+            list-style: none;
+            font-size: 0.9rem;
+        }
+        .nav-links li { cursor: pointer; color: #e5e5e5; transition: color 0.2s; }
+        .nav-links li:hover, .nav-links li.active { color: white; font-weight: 500; }
+
+        .hero {
+            position: relative;
+            height: 85vh;
+            width: 100%;
+            overflow: hidden;
+            background-color: #000;
+        }
+        .hero-video {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover; z-index: 0; opacity: 0.6;
+        }
+        .hero::after {
+            content: ''; position: absolute; bottom: 0;
+            width: 100%; height: 150px;
+            background: linear-gradient(to top, #141414, transparent);
+            z-index: 1;
+        }
+        .hero-content {
+            position: absolute; bottom: 20%; left: 4%;
+            width: 40%; min-width: 300px; z-index: 2;
+        }
+        .hero-title {
+            font-size: 4rem; font-weight: 700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            margin-bottom: 1rem; line-height: 1.1;
+        }
+        .hero-desc {
+            font-size: 1.2rem; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            margin-bottom: 1.5rem;
+        }
+        .btn-group { display: flex; gap: 15px; }
+        .btn-play, .btn-info {
+            padding: 10px 25px; border-radius: 4px;
+            font-size: 1.2rem; font-weight: 700; cursor: pointer;
+            display: flex; align-items: center; gap: 10px; border: none;
+            transition: transform 0.2s;
+        }
+        .btn-play { background: white; color: black; }
+        .btn-play:hover { background: rgba(255,255,255,0.7); transform: scale(1.05); }
+        .btn-info { background: rgba(109, 109, 110, 0.7); color: white; }
+        .btn-info:hover { background: rgba(109, 109, 110, 0.4); transform: scale(1.05); }
+
+        .row {
+            padding: 0 4%; margin-top: -30px;
+            position: relative; z-index: 5; margin-bottom: 3vw;
+        }
+        .row-title {
+            font-size: 1.4vw; min-font-size: 18px; color: #e5e5e5;
+            font-weight: 500; margin-bottom: 10px;
+        }
+        .row-posters {
+            display: flex; gap: 10px; overflow-y: hidden; overflow-x: scroll; padding: 20px 0;
+        }
+        .row-posters::-webkit-scrollbar { display: none; }
+        .row-poster {
+            width: 250px; height: 140px; object-fit: cover;
+            border-radius: 4px; cursor: pointer; transition: transform 0.4s;
+        }
+        .row-poster:hover { transform: scale(1.08); z-index: 2; }
+
+        /* --- 4. Video Player View --- */
+        #playerView { background: black; z-index: 150; }
+        #mainVideoPlayer { width: 100vw; height: 100vh; object-fit: cover; }
+        .close-player {
+            position: absolute; top: 20px; right: 30px; color: white;
+            font-size: 30px; cursor: pointer; z-index: 10; opacity: 0.5;
+            background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 50%;
+        }
+        .close-player:hover { opacity: 1; }
+
+        /* --- 5. End Credits View --- */
+        #creditsView {
+            background: black; display: flex; align-items: center;
+            justify-content: center; z-index: 160;
+        }
+        .credits-layout {
+            display: flex; width: 90%; height: 70%; gap: 50px; align-items: center;
+        }
+        .pip-video-container {
+            flex: 1; height: 100%; border-radius: 10px; overflow: hidden;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
+        }
+        #pipVideoPlayer { width: 100%; height: 100%; object-fit: cover; }
+        .scrolling-credits {
+            flex: 1; height: 100%; overflow: hidden; position: relative;
+            mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
+            -webkit-mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
+        }
+        .credits-content {
+            position: absolute; width: 100%; top: 100%; text-align: left;
+            animation: none; /* Will trigger via JS */
+        }
+        .scroll-anim { animation: scrollCredits 25s linear forwards; }
+        .credit-line { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 1.2rem; }
+        .credit-role { color: #808080; text-align: right; width: 45%; }
+        .credit-name { color: white; text-align: left; width: 50%; font-weight: 500; }
+
+        @keyframes scrollCredits { 0% { top: 100%; } 100% { top: -150%; } }
+        @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+
+        .back-home-btn {
+            position: absolute; bottom: 30px; right: 30px; padding: 10px 20px;
+            background: rgba(255,255,255,0.1); border: 1px solid white;
+            color: white; cursor: pointer; border-radius: 4px; transition: background 0.3s;
+        }
+        .back-home-btn:hover { background: white; color: black; }
+    </style>
+</head>
+<body>
+
+    <div id="startView" class="view active">
+        <button class="start-btn" onclick="startExperience()">Tap to Open 🍿</button>
+    </div>
+
+    <div id="introView" class="view">
+        <video id="introVideoPlayer" playsinline>
+            <source src="intro_video.mp4" type="video/mp4">
+        </video>
+    </div>
+
+    <div id="profilesView" class="view">
+        <h1>Who's Watching?</h1>
+        <div class="profiles-container">
+            <div class="profile" onclick="openDashboard()">
+                <img src="profile_1.jpg" class="profile-img" alt="1 Year">
+                <span class="profile-name">1 Year</span>
+            </div>
+            <div class="profile" onclick="openDashboard()">
+                <img src="profile_2.jpg" class="profile-img" alt="2 Years">
+                <span class="profile-name">2 Years</span>
+            </div>
+            <div class="profile" onclick="openDashboard()">
+                <img src="profile_3.jpg" class="profile-img" alt="3 Years">
+                <span class="profile-name">3 Years</span>
+            </div>
+            <div class="profile" onclick="openDashboard()">
+                <img src="profile_4.jpg" class="profile-img" alt="4 Years">
+                <span class="profile-name">4 Years</span>
+            </div>
+        </div>
+        <button class="manage-btn">MANAGE PROFILES</button>
+    </div>
+
+    <div id="dashboardView" class="view">
+        <nav class="navbar" id="navbar">
+            <div class="logo">NETFLIX</div>
+            <ul class="nav-links">
+                <li class="active">Home</li>
+                <li>TV Shows</li>
+                <li>Movies</li>
+                <li>New & Popular</li>
+                <li>My List</li>
+            </ul>
+        </nav>
+
+        <div class="hero">
+            <video autoplay loop muted playsinline class="hero-video" id="previewVideo">
+                <source src="preview_video.mp4" type="video/mp4">
+            </video>
+            <div class="hero-content">
+                <div class="hero-title">Life of Rohan<br>& Suvecha</div>
+                <div class="hero-desc">From a simple 'Hi' on April 13 to fighting for each other. Watch the journey of the Golgappu and her idiot Rohu.</div>
+                <div class="btn-group">
+                    <button class="btn-play" onclick="playMainVideo()">▶ Play</button>
+                    <button class="btn-info">ℹ More Info</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <h2 class="row-title">Popular on Netflix</h2>
+            <div class="row-posters">
+                <img src="photo_1.jpg" class="row-poster">
+                <img src="photo_2.jpg" class="row-poster">
+                <img src="photo_3.jpg" class="row-poster">
+                <img src="photo_4.jpg" class="row-poster">
+            </div>
+        </div>
+
+        <div class="row" style="margin-top: 10px;">
+            <h2 class="row-title">Recently Watched</h2>
+            <div class="row-posters">
+                <img src="photo_5.jpg" class="row-poster">
+                <img src="photo_6.jpg" class="row-poster">
+                <img src="photo_7.jpg" class="row-poster">
+                <img src="photo_8.jpg" class="row-poster">
+            </div>
+        </div>
+    </div>
+
+    <div id="playerView" class="view">
+        <div class="close-player" onclick="skipToCredits()">✖</div>
+        <video id="mainVideoPlayer" playsinline controls>
+            <source src="main_video.mp4" type="video/mp4">
+        </video>
+    </div>
+
+    <div id="creditsView" class="view">
+        <div class="credits-layout">
+            <div class="pip-video-container">
+                <video id="pipVideoPlayer" loop muted playsinline>
+                    <source src="short_video.mp4" type="video/mp4">
+                </video>
+            </div>
+            <div class="scrolling-credits">
+                <div class="credits-content" id="creditsScroll">
+                    <div class="credit-line"><span class="credit-role">Directed by</span><span class="credit-name">God</span></div>
+                    <div class="credit-line"><span class="credit-role">Cast Boyfriend</span><span class="credit-name">Your Rohu</span></div>
+                    <div class="credit-line"><span class="credit-role">Cast Girlfriend</span><span class="credit-name">Suvecha (Aaalu)</span></div>
+                    <div class="credit-line"><span class="credit-role">Written by</span><span class="credit-name">Fate & Destiny</span></div>
+                    <div class="credit-line"><span class="credit-role">Produced by</span><span class="credit-name">Patience & Support</span></div>
+                    <div class="credit-line"><span class="credit-role">Director of Photography</span><span class="credit-name">Our Camera Rolls</span></div>
+                    <div class="credit-line"><span class="credit-role">Chief Editor</span><span class="credit-name">Our Favorite Memories</span></div>
+                    <div class="credit-line"><span class="credit-role">Soundtrack</span><span class="credit-name">Melodies of Us</span></div>
+                    <div class="credit-line"><span class="credit-role">Executive Producers</span><span class="credit-name">Shared Future Plans</span></div>
+                    <div class="credit-line"><span class="credit-role">Technical Advisor</span><span class="credit-name">Honest Communication</span></div>
+                    <div class="credit-line"><span class="credit-role">Catering by</span><span class="credit-name">Midnight Cravings</span></div>
+                    <div class="credit-line"><span class="credit-role">Stunt Coordinators</span><span class="credit-name">Arguments & Fights</span></div>
+                    <div class="credit-line"><span class="credit-role">Wardrobe Designer</span><span class="credit-name">Each Other's Hoodies</span></div>
+                    <div class="credit-line"><span class="credit-role">VFX & Graphics</span><span class="credit-name">Love</span></div>
+                </div>
+            </div>
+        </div>
+        <button class="back-home-btn" onclick="goHome()">Back to Browse</button>
+    </div>
+
+    <script>
+        const views = document.querySelectorAll('.view');
+        const introVideoPlayer = document.getElementById('introVideoPlayer');
+        const mainVideoPlayer = document.getElementById('mainVideoPlayer');
+        const pipVideoPlayer = document.getElementById('pipVideoPlayer');
+        const previewVideo = document.getElementById('previewVideo');
+        const navbar = document.getElementById('navbar');
+        const creditsScroll = document.getElementById('creditsScroll');
+
+        function showView(viewId) {
+            views.forEach(v => v.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+        }
+
+        // STEP 1: User Taps "Start", Real Intro Video Plays
+        function startExperience() {
+            showView('introView');
+            introVideoPlayer.play();
+        }
+
+        // STEP 2: Intro Video Ends -> Show Profiles
+        introVideoPlayer.onended = function() {
+            showView('profilesView');
+        };
+
+        // STEP 3: Click Profile -> Show Dashboard
+        function openDashboard() {
+            showView('dashboardView');
+            document.body.style.overflowY = 'auto'; // allow scrolling now
+            previewVideo.play();
+        }
+
+        // Navbar scroll effect
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 50) { navbar.classList.add('scrolled'); } 
+            else { navbar.classList.remove('scrolled'); }
+        });
+
+        // STEP 4: Click Play -> Show Main Video
+        function playMainVideo() {
+            previewVideo.pause();
+            document.body.style.overflowY = 'hidden'; // lock scroll during video
+            showView('playerView');
+            mainVideoPlayer.play();
+        }
+
+        // STEP 5: Main Video Ends -> Show Credits
+        mainVideoPlayer.onended = function() {
+            skipToCredits();
+        };
+
+        // Skip to credits manually
+        function skipToCredits() {
+            mainVideoPlayer.pause();
+            showView('creditsView');
+            pipVideoPlayer.play();
+            
+            // Start scrolling animation
+            creditsScroll.classList.remove('scroll-anim');
+            void creditsScroll.offsetWidth; // trigger reflow
+            creditsScroll.classList.add('scroll-anim');
+        }
+
+        // STEP 6: Back to Dashboard
+        function goHome() {
+            pipVideoPlayer.pause();
+            showView('dashboardView');
+            document.body.style.overflowY = 'auto';
+            previewVideo.play();
+        }
+    </script>
+</body>
+</html>
